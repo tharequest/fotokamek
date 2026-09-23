@@ -134,7 +134,7 @@ export default function CropStudio({ imageSrc, onConfirm, onChangePhoto }: CropS
                 aspect={PHOTO_ASPECT}
                 cropShape="rect"
                 showGrid={true}
-                objectFit={cropSource === "original" ? "contain" : "cover"}
+                objectFit="contain"
                 onCropChange={setCrop}
                 onZoomChange={setZoom}
                 onCropComplete={onCropComplete}
@@ -143,7 +143,7 @@ export default function CropStudio({ imageSrc, onConfirm, onChangePhoto }: CropS
                   cuma patokan visual buat naik-turunin foto */}
               <div
                 className="pointer-events-none absolute inset-x-0 z-10 flex items-center gap-1.5"
-                style={{ top: "8%" }}
+                style={{ top: "20%" }}
               >
                 <span className="whitespace-nowrap rounded-full border-[2px] border-ink bg-white px-2 py-0.5 text-[10px] font-semibold text-ink shadow-pop-sm">
                   Batas kepala atas
@@ -237,6 +237,7 @@ export default function CropStudio({ imageSrc, onConfirm, onChangePhoto }: CropS
             <li>Pakek slider zoom kalau butuh ruang lebih buat digeser</li>
             <li>Pas-in bagian atas kepala pas/dikit di bawah garis putus-putus "Batas kepala atas"</li>
             <li>Pastikan kepalak same bahu keliatan penuh dalam kotak</li>
+            <li>Sebelum Simpan & Download, pastiin ga ada spasi kosong/motif kotak-kotak di pinggir — zoom dikit lagi kalau masih ada</li>
             {cropSource === "auto" && (
               <li>Kalau hasil auto-crop kepotong ga pas, klik "Reset ke Foto Asli"</li>
             )}
