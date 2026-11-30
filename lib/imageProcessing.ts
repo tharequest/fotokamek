@@ -5,16 +5,22 @@ export const PHOTO_ASPECT = 4 / 6;
 
 /** How much extra width (beyond the exact 4:6 ratio) the auto-crop
  * extraction keeps around the face, so there's real image outside the
- * frame to pan left/right. Height stays locked to the face detection —
- * only width gets this breathing room. 1.4 = ~20% extra canvas visible
+ * frame to pan left/right. 1.4 = ~20% extra canvas visible
  * on each side at zoom 1. */
 const AUTO_CROP_WIDTH_PADDING = 1.4;
 
-/** Same idea but vertical — a bit of extra height beyond the face-driven
- * calculation, so there's slack to nudge the crop up/down too (not just
- * left/right) without needing to zoom in first. Kept modest so the
- * headroom-above-head framing doesn't drift too far from the target. */
-const AUTO_CROP_HEIGHT_PADDING = 1.18;
+/** Dikunci 1 supaya posisi rule of thirds (mata di garis atas, dagu di
+ * garis bawah) pas persis di awal. Kalau mau ada slack geser atas-bawah,
+ * pakai slider zoom. */
+const AUTO_CROP_HEIGHT_PADDING = 1;
+
+/** Standar foto ijazah (rule of thirds): mata tepat di garis 1/3 atas,
+ * dagu tepat di garis 2/3 bawah, tengah hidung tepat di tengah foto.
+ * Detektor cuma ngasih kotak wajah (tanpa landmark), jadi posisi mata &
+ * dagu diestimasi dari proporsi tinggi kotak (0 = atas kotak, 1 = bawah).
+ * Kalau hasil di lapangan agak naik/turun, tweak dua angka ini aja. */
+const EYE_LINE_RATIO = 0.4;
+const CHIN_LINE_RATIO = 0.97;
 
 /** High-resolution digital output (bigger than needed — the campus
  * system compresses on its end, so we oversample for a clean result). */
@@ -89,13 +95,11 @@ function clampWidenedRect(rect: Rect, imgW: number, imgH: number): Rect {
 }
 
 /**
- * Computes a sensible starting crop for an ID-style half-body photo.
- * If a face box is available, the crop is built around it (headroom on
- * top, room for shoulders/chest below), with extra width AND a smaller
- * extra height padding so the interactive cropper has real image to pan
- * through in both directions, without needing to zoom in first.
- * Otherwise falls back to a center-biased crop matching the 4:6 aspect
- * ratio exactly.
+ * Computes the starting crop for an ID-style photo following the
+ * rule of thirds: eyes on the upper third line, chin on the lower third
+ * line, nose centered horizontally.
+ * If no face is detected, falls back to a center-biased crop matching
+ * the 4:6 aspect ratio exactly.
  */
 export function computeAutoCropRect(
   imgW: number,
@@ -103,22 +107,19 @@ export function computeAutoCropRect(
   face: FaceBox | null
 ): Rect {
   if (face) {
-    const desiredFaceHeightRatio = 0.32; // face height vs crop height
-    const topMarginRatio = 0.16; // headroom above the head
-
-    // tinggi: dikunci ngikutin deteksi wajah, dikasih sedikit ekstra
-    // biar ada ruang buat digeser atas-bawah juga
-    const baseCropHeight = face.height / desiredFaceHeightRatio;
+    // Mata di 1/3 tinggi crop, dagu di 2/3 tinggi crop → jarak mata-dagu
+    // = 1/3 tinggi crop.
+    const eyeY = face.y + EYE_LINE_RATIO * face.height;
+    const chinY = face.y + CHIN_LINE_RATIO * face.height;
+    const baseCropHeight = (chinY - eyeY) * 3;
     const cropHeight = baseCropHeight * AUTO_CROP_HEIGHT_PADDING;
     // lebar: sengaja dilebihin biar ada sisa buat digeser kiri-kanan
     const cropWidth = cropHeight * PHOTO_ASPECT * AUTO_CROP_WIDTH_PADDING;
 
-    const faceCenterX = face.x + face.width / 2;
-    const cropX = faceCenterX - cropWidth / 2;
-    // headroom dihitung dari tinggi DASAR (sebelum padding), lalu sisa
-    // padding dibagi rata ke atas & bawah biar wajah tetep di posisi wajar
-    const extraHeight = cropHeight - baseCropHeight;
-    const cropY = face.y - topMarginRatio * baseCropHeight - extraHeight / 2;
+    // tengah hidung ≈ tengah kotak wajah → jadi titik tengah horizontal
+    const noseX = face.x + face.width / 2;
+    const cropX = noseX - cropWidth / 2;
+    const cropY = eyeY - baseCropHeight / 3;
 
     return clampWidenedRect(
       { x: cropX, y: cropY, width: cropWidth, height: cropHeight },
